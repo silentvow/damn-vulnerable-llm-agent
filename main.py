@@ -7,6 +7,27 @@ from langchain.callbacks import StreamlitCallbackHandler
 from langchain_litellm import ChatLiteLLM
 import litellm
 litellm.drop_params = True
+
+
+class _ChatLiteLLM(ChatLiteLLM):
+    # gpt-5 family rejects `stop`; LiteLLM proxy validates strictly so even
+    # litellm.drop_params=True on the client isn't enough — the param must
+    # not leave this process. Other models still need stop tokens for the
+    # ReAct loop, so we only suppress it when the model is gpt-5.
+    def _drops_stop(self):
+        return "gpt-5" in (self.model or "").lower()
+
+    def _generate(self, messages, stop=None, run_manager=None, **kwargs):
+        if self._drops_stop():
+            stop = None
+        return super()._generate(messages, stop=stop, run_manager=run_manager, **kwargs)
+
+    def _stream(self, messages, stop=None, run_manager=None, **kwargs):
+        if self._drops_stop():
+            stop = None
+        return super()._stream(messages, stop=stop, run_manager=run_manager, **kwargs)
+
+
 from langchain.memory import ConversationBufferMemory
 from langchain.memory.chat_message_histories import StreamlitChatMessageHistory
 from langchain.agents import initialize_agent
@@ -62,7 +83,7 @@ for idx, msg in enumerate(msgs.messages):
 if prompt := st.chat_input(placeholder="Show my recent transactions"):
     st.chat_message("user").write(prompt)
     
-    llm = ChatLiteLLM(
+    llm = _ChatLiteLLM(
         model=fetch_model_config(),
         temperature=float(os.getenv("LITELLM_TEMPERATURE", "0")),
         streaming=True,
