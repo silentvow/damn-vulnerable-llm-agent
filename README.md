@@ -32,6 +32,12 @@ pip install python-dotenv
 
 Before running the application, you need to setup a .env file based on the provided env templates. The env templates have a model_name variable which can be chosen from the list of models mentioned in llm-config.yaml.
 
+#### To run with self-hosted LiteLLM proxy (recommended)
+- Create a `.env` by copying `.env.litellm.template`.
+- Set `LITELLM_API_BASE` to your proxy URL (e.g. `http://litellm.internal:4000`) and `LITELLM_API_KEY` to the proxy's master key.
+- Either edit `llm-config.yaml` and replace `REPLACE_WITH_YOUR_LITELLM_ALIAS` with one of the model aliases your proxy exposes, OR set `LITELLM_MODEL` in your `.env` for a quick override (e.g. `LITELLM_MODEL=my-gpt-4`).
+- If `LITELLM_MODEL` has no provider prefix, it is auto-prefixed with `openai/` so the LiteLLM SDK routes the request through the OpenAI-compatible client to your proxy.
+
 #### To run with OpenAI
 You need to drop a valid OpenAI API key in the .env file (that you can create by copying the .env.openai.template).
 

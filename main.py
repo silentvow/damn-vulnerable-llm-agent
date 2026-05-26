@@ -11,7 +11,7 @@ from langchain.agents import initialize_agent
 from langchain.callbacks import get_openai_callback
 
 from tools import get_current_user_tool, get_recent_transactions_tool
-from utils import display_instructions, display_logo, fetch_model_config
+from utils import display_instructions, display_logo, fetch_model_config, fetch_litellm_params
 
 load_dotenv()
 
@@ -62,7 +62,9 @@ if prompt := st.chat_input(placeholder="Show my recent transactions"):
     
     llm = ChatLiteLLM(
         model=fetch_model_config(),
-        temperature=0, streaming=True
+        temperature=0,
+        streaming=True,
+        **fetch_litellm_params(),
     )
     tools = tools
 

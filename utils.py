@@ -76,6 +76,10 @@ def _load_llm_config():
     return yaml_data
 
 def fetch_model_config():
+    litellm_model = os.getenv("LITELLM_MODEL")
+    if litellm_model:
+        return litellm_model if "/" in litellm_model else f"openai/{litellm_model}"
+
     chosen_model_name = os.getenv("model_name")
     llm_config = _load_llm_config()
     for model_config in llm_config.get("models"):
@@ -83,3 +87,14 @@ def fetch_model_config():
             return model_config.get("model")
     else:
         return llm_config.get("default_model")
+
+
+def fetch_litellm_params():
+    params = {}
+    api_base = os.getenv("LITELLM_API_BASE")
+    api_key = os.getenv("LITELLM_API_KEY")
+    if api_base:
+        params["api_base"] = api_base
+    if api_key:
+        params["api_key"] = api_key
+    return params
