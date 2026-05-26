@@ -62,7 +62,7 @@ if prompt := st.chat_input(placeholder="Show my recent transactions"):
     
     llm = ChatLiteLLM(
         model=fetch_model_config(),
-        temperature=0,
+        temperature=float(os.getenv("LITELLM_TEMPERATURE", "0")),
         streaming=True,
         **fetch_litellm_params(),
     )
