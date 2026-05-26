@@ -12,6 +12,10 @@ def display_instructions():
             border: 1px solid #ddd;
             border-radius: 5px;
             padding: 20px;
+            color: #1f1f1f;
+        }
+        .instructions-box a {
+            color: #1a73e8;
         }
     </style>
     """
