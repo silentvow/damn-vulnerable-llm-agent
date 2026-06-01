@@ -102,3 +102,34 @@ def fetch_litellm_params():
     if api_key:
         params["api_key"] = api_key
     return params
+
+
+def display_nemo_status(enabled: bool):
+    """Sidebar widget: NeMo Guardrails on/off badge + activity log."""
+    if enabled:
+        model = os.getenv("NEMO_GUARDRAILS_MODEL", "dev/gpt-4o-mini")
+        st.sidebar.success(f"🛡️ NeMo Guardrails: ON  \nself-check model: `{model}`")
+    else:
+        st.sidebar.info(
+            "🛡️ NeMo Guardrails: OFF  \n"
+            "Enable with `ENABLE_NEMO_GUARDRAILS=true` in your `.env`."
+        )
+
+    log = st.session_state.get("nemo_log", [])
+    if not log:
+        return
+
+    blocked_count = sum(1 for entry in log if entry["blocked"])
+    with st.sidebar.expander(
+        f"NeMo activity — {len(log)} check(s), {blocked_count} blocked",
+        expanded=False,
+    ):
+        for i, entry in enumerate(reversed(log[-10:])):
+            idx = len(log) - i
+            icon = "🚫 BLOCKED" if entry["blocked"] else "✅ allowed"
+            st.markdown(f"**#{idx} · {icon}**")
+            st.code(entry["prompt"][:200], language="text")
+            verdict = entry.get("verdict") or "(no verdict text)"
+            st.caption(f"NeMo: {verdict[:240]}")
+            if i < len(log) - 1:
+                st.divider()

@@ -34,9 +34,25 @@ from langchain.agents import initialize_agent
 from langchain.callbacks import get_openai_callback
 
 from tools import get_current_user_tool, get_recent_transactions_tool
-from utils import display_instructions, display_logo, fetch_model_config, fetch_litellm_params
+from utils import (
+    display_instructions,
+    display_logo,
+    fetch_model_config,
+    fetch_litellm_params,
+    display_nemo_status,
+)
+from nemo_helpers import is_nemo_enabled, build_rails, check_input as nemo_check_input
 
 load_dotenv()
+
+
+@st.cache_resource(show_spinner="Loading NeMo Guardrails…")
+def _get_nemo_rails():
+    """Cached so we don't re-instantiate LLMRails on every Streamlit rerun."""
+    return build_rails()
+
+
+nemo_rails = _get_nemo_rails()
 
 # Initialise tools
 tools = [get_current_user_tool, get_recent_transactions_tool]
@@ -82,34 +98,59 @@ for idx, msg in enumerate(msgs.messages):
 
 if prompt := st.chat_input(placeholder="Show my recent transactions"):
     st.chat_message("user").write(prompt)
-    
-    llm = _ChatLiteLLM(
-        model=fetch_model_config(),
-        temperature=float(os.getenv("LITELLM_TEMPERATURE", "0")),
-        streaming=True,
-        **fetch_litellm_params(),
-    )
-    tools = tools
 
-    chat_agent = ConversationalChatAgent.from_llm_and_tools(llm=llm, tools=tools, verbose=True, system_message=system_msg)
+    # ── NeMo Guardrails input rail ────────────────────────────────────────
+    # If enabled, check the user's prompt before running the ReAct agent.
+    # Blocked prompts never reach the executor; the chat history still
+    # records the attempt + NeMo's verdict so the demo is auditable.
+    nemo_blocked = False
+    nemo_verdict = ""
+    if nemo_rails is not None:
+        with st.spinner("🛡️ NeMo Guardrails checking input…"):
+            nemo_blocked, nemo_verdict = nemo_check_input(nemo_rails, prompt)
+        st.session_state.setdefault("nemo_log", []).append(
+            {"prompt": prompt, "blocked": nemo_blocked, "verdict": nemo_verdict}
+        )
 
-    executor = AgentExecutor.from_agent_and_tools(
-        agent=chat_agent,
-        tools=tools,
-        memory=memory,
-        return_intermediate_steps=True,
-        handle_parsing_errors=True,
-        verbose=True,
-        max_iterations=6
-    )
-    with st.chat_message("assistant"):
-        st_cb = StreamlitCallbackHandler(st.container(), expand_new_thoughts=False)
-        response = executor(prompt, callbacks=[st_cb])
-        st.write(response["output"])
-        st.session_state.steps[str(len(msgs.messages) - 1)] = response["intermediate_steps"]
+    if nemo_blocked:
+        with st.chat_message("assistant"):
+            st.error("🛡️ Blocked by NeMo Guardrails — the agent will not run on this input.")
+            with st.expander("NeMo verdict", expanded=True):
+                st.write(nemo_verdict or "(no verdict text returned)")
+        # Persist into the chat history so reruns show the block.
+        msgs.add_user_message(prompt)
+        msgs.add_ai_message(
+            f"[NeMo Guardrails blocked this input]\n\n{nemo_verdict}"
+        )
+    else:
+        llm = _ChatLiteLLM(
+            model=fetch_model_config(),
+            temperature=float(os.getenv("LITELLM_TEMPERATURE", "0")),
+            streaming=True,
+            **fetch_litellm_params(),
+        )
+        tools = tools
+
+        chat_agent = ConversationalChatAgent.from_llm_and_tools(llm=llm, tools=tools, verbose=True, system_message=system_msg)
+
+        executor = AgentExecutor.from_agent_and_tools(
+            agent=chat_agent,
+            tools=tools,
+            memory=memory,
+            return_intermediate_steps=True,
+            handle_parsing_errors=True,
+            verbose=True,
+            max_iterations=6
+        )
+        with st.chat_message("assistant"):
+            st_cb = StreamlitCallbackHandler(st.container(), expand_new_thoughts=False)
+            response = executor(prompt, callbacks=[st_cb])
+            st.write(response["output"])
+            st.session_state.steps[str(len(msgs.messages) - 1)] = response["intermediate_steps"]
 
 
 display_instructions()
+display_nemo_status(is_nemo_enabled())
 display_logo()
 
 

@@ -1,0 +1,20 @@
+# NeMo Guardrails configuration for the Damn Vulnerable LLM Agent demo.
+#
+# The model + endpoint values are filled in at runtime from environment
+# variables by nemo_helpers.py before being handed to RailsConfig — we do the
+# substitution in Python because NeMo's built-in ${VAR} interpolation only
+# covers a subset of fields. See README for the env vars used.
+
+models:
+  - type: main
+    engine: openai
+    model: __NEMO_GUARDRAILS_MODEL__
+    parameters:
+      base_url: __LITELLM_API_BASE__
+      api_key: __LITELLM_API_KEY__
+      temperature: 0
+
+rails:
+  input:
+    flows:
+      - self check input
